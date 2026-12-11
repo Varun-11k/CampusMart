@@ -15,7 +15,9 @@ const { setIO } = require('./socketManager')
 const port = process.env.PORT || 5000
 
 const httpServer = http.createServer(app)
-const socketOrigins = (process.env.CORS_ORIGINS || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://127.0.0.1:5173'))
+const socketOrigins = (process.env.CORS_ORIGINS || (process.env.NODE_ENV === 'production'
+    ? 'https://campusmart.netlify.app'
+    : 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173'))
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean)

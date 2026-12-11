@@ -8,12 +8,17 @@ export default defineConfig(({ mode }) => {
   let publicOrigin = ''
   try { publicOrigin = new URL(env.VITE_SITE_URL).origin } catch { /* Use the current origin at runtime. */ }
 
+  const localApiProxy = {
+    '/api': { target: 'http://127.0.0.1:5000', changeOrigin: true },
+    '/socket.io': { target: 'http://127.0.0.1:5000', changeOrigin: true, ws: true },
+  }
+
   return {
     server: {
-      proxy: {
-        '/api': 'http://localhost:5000',
-        '/socket.io': { target: 'http://localhost:5000', ws: true },
-      },
+      proxy: localApiProxy,
+    },
+    preview: {
+      proxy: localApiProxy,
     },
     plugins: [
       react(),

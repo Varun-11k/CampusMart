@@ -6,7 +6,9 @@ CampusMart remains the existing React/Vite single page application. Netlify stil
 
 - Keep the site on HTTPS. Netlify serves HTTPS deployments, which service workers and installation require outside localhost.
 - Set `VITE_SITE_URL` in the Netlify environment to the production site's canonical origin (scheme and host only, with no path). This is used for canonical and social-sharing metadata. It is optional for local development, where the current origin is used.
-- Keep `VITE_API_URL` empty when the API is available through the existing same-origin `/api` proxy, or set it to the configured backend origin for a split deployment.
+- For local development and preview, keep `VITE_API_URL` empty; Vite proxies `/api` and `/socket.io` to the backend on port 5000.
+- The Netlify build sets `VITE_API_URL` to `https://campusmart-ss8x.onrender.com`. If the backend host changes, update the value in `netlify.toml`.
+- Configure the backend's `CORS_ORIGINS` to include `https://campusmart.netlify.app`. The backend source uses this as its production default when the variable is unset.
 - Configure `GEMINI_API_KEY` on the backend deployment for AI search and price estimates. The key is not read by the frontend.
 
 The build emits `manifest.webmanifest`, `sw.js`, the existing 192 and 512 pixel CampusMart icons, and `offline.html`. Netlify sends no-cache headers for the service worker and serves `/offline.html` as a static asset; the SPA rewrite remains in place for client routes.
