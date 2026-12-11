@@ -43,6 +43,12 @@ const userSchema = new mongoose.Schema({
         enum: ['light', 'dark'],
         default: 'light',
     },
+    timezone: {
+        type: String,
+        trim: true,
+        maxlength: 80,
+        default: 'Asia/Kolkata',
+    },
     password: {
         type: String,
         required: function passwordRequired() { return this.isNew && !this.googleId },
@@ -84,5 +90,9 @@ const userSchema = new mongoose.Schema({
         select: false,
     },
 }, { timestamps: true })
+
+userSchema.index({ role: 1, createdAt: -1 })
+userSchema.index({ college: 1, role: 1, createdAt: -1 })
+userSchema.index({ name: 'text', email: 'text' })
 
 module.exports = mongoose.model('User', userSchema)

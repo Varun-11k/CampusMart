@@ -4,9 +4,9 @@ const crypto = require('node:crypto')
 const { OAuth2Client } = require('google-auth-library')
 const User = require('../models/User')
 const AuthToken = require('../models/AuthToken')
-const { issueToken, consumeToken } = require('../services/authTokenService')
+const { issueToken, consumeToken, validateToken, PASSWORD_RESET_TTL_MS } = require('../services/authTokenService')
 const { invalidateUserSessions, disconnectUserSockets } = require('../services/authSessionService')
-const { sendAccountEmail, buildFrontendLink, getMailConfig } = require('../services/authEmailService')
+const { sendAccountEmail, buildFrontendLink, getMailConfig, buildPasswordResetEmail } = require('../services/authEmailService')
 const cloudinary = require('../config/cloudinary')
 
 const PASSWORD_MIN_LENGTH = 12
@@ -23,6 +23,12 @@ function validatePassword(password) {
         && Buffer.byteLength(password, 'utf8') <= PASSWORD_MAX_BYTES
 }
 
+function validateResetPassword(password) {
+    return typeof password === 'string'
+        && password.length >= 8
+        && Buffer.byteLength(password, 'utf8') <= PASSWORD_MAX_BYTES
+}
+
 function validateProfileFields({ name, college }) {
     const errors = {}
     if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80) {
@@ -35,7 +41,7 @@ function validateProfileFields({ name, college }) {
 }
 
 const academicYears = new Set(['', '1', '2', '3', '4', '5', 'graduate', 'other'])
-const profileFields = ['name', 'college', 'course', 'branch', 'academicYear', 'themePreference']
+const profileFields = ['name', 'college', 'course', 'branch', 'academicYear', 'themePreference', 'timezone']
 
 function validateProfileUpdate(body) {
     const errors = {}
@@ -56,6 +62,17 @@ function validateProfileUpdate(body) {
     }
     if (body.themePreference !== undefined && !['light', 'dark'].includes(body.themePreference)) {
         errors.themePreference = 'Choose light or dark mode.'
+    }
+    if (body.timezone !== undefined) {
+        if (typeof body.timezone !== 'string' || body.timezone.length > 80) {
+            errors.timezone = 'Choose a valid timezone.'
+        } else {
+            try {
+                new Intl.DateTimeFormat('en-US', { timeZone: body.timezone }).format(new Date())
+            } catch {
+                errors.timezone = 'Choose a valid timezone.'
+            }
+        }
     }
     return errors
 }
@@ -85,6 +102,7 @@ function publicUser(user) {
         academicYear: user.academicYear || '',
         profileImage: user.profileImage,
         themePreference: user.themePreference || 'light',
+        timezone: user.timezone || 'Asia/Kolkata',
         isVerified: user.isVerified,
         hasPassword: (user.authProviders || ['password']).includes('password'),
         role: user.role === 'admin' && adminEmail === user.email.toLowerCase() ? 'admin' : 'student',
@@ -328,33 +346,54 @@ async function forgotPassword(req, res) {
         const email = req.body?.email
         if (!validateEmail(email)) return res.json(genericResponse)
         const user = await User.findOne({ email: email.trim().toLowerCase() }).select('name email deactivatedAt')
-        if (!user || user.deactivatedAt || !getMailConfig() || !process.env.FRONTEND_URL) return res.json(genericResponse)
+        if (!user || user.deactivatedAt) return res.json(genericResponse)
+        if (!getMailConfig() || !process.env.FRONTEND_URL) {
+            console.error('CampusMart password reset email was not sent: SMTP or FRONTEND_URL is not configured')
+            return res.json(genericResponse)
+        }
 
         await AuthTokenDeleteForUser(user._id, 'password-reset')
-        const otp = await issueOtp(user._id, 'password-reset', OTP_TTL_MS)
-        const token = await issueToken(user._id, 'password-reset', 30 * 60 * 1000)
+        const token = await issueToken(user._id, 'password-reset', PASSWORD_RESET_TTL_MS)
         const link = buildFrontendLink('/reset-password', token)
         if (!link) return res.json(genericResponse)
 
         try {
-            await sendAccountEmail({
+            const emailContent = buildPasswordResetEmail({ name: user.name, resetUrl: link })
+            const delivered = await sendAccountEmail({
                 email: user.email,
                 subject: 'Reset your CampusMart password',
-                text: 'Hi ' + user.name + ',\n\nYour CampusMart password reset code is ' + otp + '. It expires in 10 minutes.\n\nYou can also reset your password using this single-use link (expires in 30 minutes):\n' + link + '\n\nIf you did not request a reset, you can ignore this email.',
+                text: emailContent.text,
+                html: emailContent.html,
             })
-        } catch {
+            if (!delivered) {
+                await AuthTokenDeleteForUser(user._id, 'password-reset')
+                console.error('CampusMart password reset email was not sent: SMTP configuration is unavailable')
+            }
+        } catch (error) {
             await AuthTokenDeleteForUser(user._id, 'password-reset')
-            console.error('CampusMart password reset email delivery failed')
+            console.error('CampusMart password reset email delivery failed', {
+                code: error?.code,
+                responseCode: error?.responseCode,
+            })
         }
         return res.json(genericResponse)
-    } catch {
+    } catch (error) {
         console.error('CampusMart password reset request could not be processed')
-        return res.json(genericResponse)
+        return res.status(503).json({ success: false, message: 'Password reset is temporarily unavailable. Please try again later.' })
     }
 }
 
 async function AuthTokenDeleteForUser(userId, purpose) {
     await AuthToken.deleteMany({ user: userId, purpose, usedAt: null })
+}
+
+async function validateResetToken(req, res) {
+    const token = typeof req.body?.token === 'string' ? req.body.token : ''
+    const authToken = await validateToken(token, 'password-reset')
+    if (!authToken) {
+        return res.status(400).json({ success: false, message: 'This reset link is invalid or expired.' })
+    }
+    return res.json({ success: true, expiresAt: authToken.expiresAt })
 }
 
 async function resetPassword(req, res, next) {
@@ -365,7 +404,7 @@ async function resetPassword(req, res, next) {
     const otp = extractOtp(body)
     const email = extractEmail(body)
         const errors = {}
-        if (!validatePassword(password)) errors.password = `Use at least ${PASSWORD_MIN_LENGTH} characters and no more than ${PASSWORD_MAX_BYTES} UTF-8 bytes.`
+        if (!validateResetPassword(password)) errors.password = 'Use at least 8 characters and no more than 72 UTF-8 bytes.'
         if (password !== confirmPassword) errors.confirmPassword = 'Passwords do not match.'
         if (!otp && (typeof token !== 'string' || token.length < 40 || token.length > 100)) errors.token = 'This reset link is invalid or expired.'
         if (Object.keys(errors).length) return sendFieldErrors(res, errors)
@@ -592,6 +631,7 @@ module.exports = {
     PASSWORD_MIN_LENGTH,
     validateEmail,
     validatePassword,
+    validateResetPassword,
     validateProfileFields,
     validateProfileUpdate,
     validateProfileImage,
@@ -604,6 +644,7 @@ module.exports = {
     googleLogin,
     forgotPassword,
     resetPassword,
+    validateResetToken,
     verifyEmail,
     resendVerification,
     sendEmailOtp,

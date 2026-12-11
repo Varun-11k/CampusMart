@@ -8,7 +8,15 @@ async function connectDatabase() {
     }
 
     try {
-        await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 })
+        await mongoose.connect(mongoUri, {
+            serverSelectionTimeoutMS: 15000,
+            connectTimeoutMS: 15000,
+            socketTimeoutMS: 45000,
+            family: 4,
+            maxPoolSize: 10,
+            retryWrites: true,
+            retryReads: true,
+        })
     } catch (error) {
         throw new Error(`MongoDB connection failed: ${error.message}`)
     }

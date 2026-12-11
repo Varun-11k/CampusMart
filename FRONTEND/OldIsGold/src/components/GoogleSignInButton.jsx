@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
-const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+const configuredClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
+const clientId = configuredClientId?.endsWith('.apps.googleusercontent.com')
+  && !configuredClientId.includes('GOOGLE_CLIENT_ID')
+  ? configuredClientId
+  : ''
 const googleScriptUrl = 'https://accounts.google.com/gsi/client'
 
 function GoogleSignInButton({ onCredential, disabled = false }) {

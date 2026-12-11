@@ -3568,6 +3568,13 @@ h2 {
   gap: 16px;
 }
 
+.admin-dashboard-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
 .admin-page-heading h1 {
   margin: 8px 0 0;
   font-size: clamp(36px, 5vw, 54px);

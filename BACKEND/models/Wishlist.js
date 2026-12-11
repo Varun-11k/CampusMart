@@ -15,5 +15,6 @@ const wishlistSchema = new mongoose.Schema({
 
 wishlistSchema.index({ user: 1, product: 1 }, { unique: true })
 wishlistSchema.index({ createdAt: -1, product: 1 })
+wishlistSchema.index({ createdAt: 1, user: 1 })
 
 module.exports = mongoose.model('Wishlist', wishlistSchema)

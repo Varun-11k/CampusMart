@@ -172,7 +172,22 @@ io.on('connection', (socket) => {
 })
 
 async function startServer() {
-    await connectDatabase()
+    const maxAttempts = 5
+    let lastError
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            await connectDatabase()
+            lastError = null
+            break
+        } catch (error) {
+            lastError = error
+            console.error(`MongoDB startup attempt ${attempt}/${maxAttempts} failed: ${error.message}`)
+            if (attempt < maxAttempts) {
+                await new Promise((resolve) => setTimeout(resolve, attempt * 2000))
+            }
+        }
+    }
+    if (lastError) throw lastError
 
     httpServer.listen(port, () => {
         console.log(`CampusMart API listening on port ${port}`)

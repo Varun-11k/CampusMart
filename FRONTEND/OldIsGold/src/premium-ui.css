@@ -791,6 +791,37 @@ summary:focus-visible {
   cursor: pointer;
 }
 
+.password-strength {
+  display: grid;
+  gap: 7px;
+  color: var(--cm-muted);
+  font-size: 12px;
+}
+
+.password-strength > div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.password-strength i {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--cm-line);
+}
+
+.password-strength.strength-1 i:nth-child(-n + 1),
+.password-strength.strength-2 i:nth-child(-n + 2),
+.password-strength.strength-3 i:nth-child(-n + 3),
+.password-strength.strength-4 i:nth-child(-n + 4) {
+  background: #d97745;
+}
+
+.password-strength.strength-3 i:nth-child(-n + 3),
+.password-strength.strength-4 i:nth-child(-n + 4) {
+  background: #2d8060;
+}
+
 .auth-field-error {
   color: #b33c36;
   font-size: 12px;
@@ -1626,6 +1657,25 @@ summary:focus-visible {
   .mobile-nav summary>span {
     font-size: 21px;
     line-height: 1.1;
+  }
+
+  .mobile-profile-avatar {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border-radius: 50%;
+    background: #edf5f0;
+    color: var(--cm-accent);
+    font-size: 13px;
+    font-weight: 900;
+  }
+
+  .mobile-profile-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
   }
 
   .mobile-nav small {

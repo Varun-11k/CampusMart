@@ -28,6 +28,8 @@ function AdminDashboard() {
   const [viewedUser, setViewedUser] = useState(null)
   const [pendingAction, setPendingAction] = useState('')
   const [lostFoundClaims, setLostFoundClaims] = useState([])
+  const [streakAnalytics, setStreakAnalytics] = useState(null)
+  const [streakRewards, setStreakRewards] = useState([])
 
   useEffect(() => {
     if (authLoading) return undefined
@@ -85,6 +87,36 @@ function AdminDashboard() {
     lostFoundApi.adminClaims(token).then((data) => { if (active) setLostFoundClaims(data.claims || []) }).catch((requestError) => { if (active) setError(requestError.message) })
     return () => { active = false }
   }, [token, user?.role])
+
+  useEffect(() => {
+    if (user?.role !== 'admin' || !token) return undefined
+    let active = true
+    Promise.all([adminApi.streakAnalytics(token), adminApi.streakRewards(token)])
+      .then(([analyticsData, rewardsData]) => {
+        if (!active) return
+        setStreakAnalytics(analyticsData.analytics)
+        setStreakRewards(rewardsData.rewards || [])
+      })
+      .catch((requestError) => { if (active) setError(requestError.message) })
+    return () => { active = false }
+  }, [token, user?.role])
+
+  const saveStreakReward = async (reward) => {
+    setPendingAction(`streak:${reward.milestoneDays}`)
+    try {
+      const result = await adminApi.updateStreakReward(token, reward.milestoneDays, {
+        rewardCoins: Number(reward.rewardCoins),
+        badgeName: reward.badgeName || '',
+        isActive: reward.isActive,
+      })
+      setStreakRewards((current) => current.map((item) => item.milestoneDays === result.reward.milestoneDays ? result.reward : item))
+      setAdminNote('Streak reward updated.')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setPendingAction('')
+    }
+  }
 
   const updateLostFoundClaim = async (claim, status) => {
     const reportId = claim.report?._id
@@ -172,7 +204,10 @@ function AdminDashboard() {
           <p className="eyebrow">CampusMart operations</p>
           <h1>Admin dashboard</h1>
         </div>
-        <span className="admin-role-label">Administrator</span>
+        <div className="admin-dashboard-links">
+          <Link className="secondary-button" to="/admin/growth">Growth analytics</Link>
+          <span className="admin-role-label">Administrator</span>
+        </div>
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -184,6 +219,19 @@ function AdminDashboard() {
         <div className="admin-stat"><span>Pending confessions</span><strong>{overview?.pendingConfessions ?? '—'}</strong></div>
         <div className="admin-stat"><span>Resolved reports</span><strong>{overview?.resolvedReports ?? '—'}</strong></div>
       </div>
+
+      <section className="admin-section">
+        <div className="admin-section-heading"><div><p className="eyebrow">Campus Mart Daily</p><h2>Streak management</h2></div></div>
+        {streakAnalytics && <div className="admin-overview-grid">
+          <div className="admin-stat"><span>Total check-ins</span><strong>{streakAnalytics.totalCheckIns}</strong></div>
+          <div className="admin-stat"><span>Checked in today</span><strong>{streakAnalytics.todaysCheckIns}</strong></div>
+          <div className="admin-stat"><span>Tracked users</span><strong>{streakAnalytics.trackedUsers}</strong></div>
+          <div className="admin-stat"><span>Longest streak</span><strong>{streakAnalytics.longestStreak}</strong></div>
+          <div className="admin-stat"><span>Active freezes</span><strong>{streakAnalytics.activeFreezes}</strong></div>
+        </div>}
+        {streakRewards.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Milestone</th><th>Coins</th><th>Badge</th><th>Active</th><th>Action</th></tr></thead><tbody>{streakRewards.map((reward) => <tr key={reward.milestoneDays}><td>{reward.milestoneDays} day{reward.milestoneDays === 1 ? '' : 's'}</td><td><input className="admin-small-input" type="number" min="0" max="100000" value={reward.rewardCoins} onChange={(event) => setStreakRewards((current) => current.map((item) => item.milestoneDays === reward.milestoneDays ? { ...item, rewardCoins: Number(event.target.value) } : item))}/></td><td>{reward.badgeName || '—'}</td><td><input type="checkbox" checked={reward.isActive} onChange={(event) => setStreakRewards((current) => current.map((item) => item.milestoneDays === reward.milestoneDays ? { ...item, isActive: event.target.checked } : item))}/></td><td><button type="button" className="admin-action" disabled={pendingAction === `streak:${reward.milestoneDays}`} onClick={() => saveStreakReward(reward)}>Save</button></td></tr>)}</tbody></table></div> : <div className="empty-state compact-empty">No streak rewards configured.</div>}
+        {adminNote && <p className="form-success" role="status">{adminNote}</p>}
+      </section>
 
       <section className="admin-section">
         <AdminEngagementControls token={token} />

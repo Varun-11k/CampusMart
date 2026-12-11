@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^git ls-files BACKEND FRONTEND \\| Select-String -NotMatch '\\(\\^\\|/\\)\\(node_modules\\|dist\\|build\\)/\\|\\\\\\.map\\$' \\| ForEach-Object \\{ \\$_\\.Line \\}; Get-Content BACKEND/package\\.json; Get-Content FRONTEND/package\\.json; Get-Content \\.gitignore$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

@@ -18,6 +18,8 @@ test('email, password, and profile validation enforce bounded account inputs', (
     assert.equal(authController.validatePassword(validPassword), true)
     assert.equal(authController.validatePassword('short'), false)
     assert.equal(authController.validatePassword('é'.repeat(40)), false)
+    assert.equal(authController.validateResetPassword('Campus1'), false)
+    assert.equal(authController.validateResetPassword('Campus12'), true)
     assert.deepEqual(authController.validateProfileFields({ name: 'A', college: '' }), {
         name: 'Enter a name between 2 and 80 characters.',
         college: 'Enter a college or university between 2 and 120 characters.',
@@ -75,7 +77,7 @@ test('one-time account tokens store hashes and expire automatically', () => {
     const rawToken = 'single-use-secret'
     assert.notEqual(hashToken(rawToken), rawToken)
     assert.equal(hashToken(rawToken), hashToken(rawToken))
-    assert.equal(TOKEN_TTL_MS, 30 * 60 * 1000)
+    assert.equal(TOKEN_TTL_MS, 15 * 60 * 1000)
     assert.equal(AuthToken.schema.path('tokenHash').options.select, false)
     assert.ok(AuthToken.schema.indexes().some(([keys, options]) => keys.expiresAt === 1 && options.expireAfterSeconds === 0))
 })

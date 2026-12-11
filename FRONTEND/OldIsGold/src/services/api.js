@@ -1,4 +1,5 @@
-const API_URL = `${(import.meta.env.VITE_API_URL || '').replace(/\/+$/, '').replace(/\/api$/i, '')}/api`
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
+const API_URL = `${(configuredApiUrl || '').replace(/\/+$/, '').replace(/\/api$/i, '')}/api`
 
 async function request(path, options = {}) {
   const { headers = {}, ...requestOptions } = options
@@ -40,6 +41,7 @@ export const authSecurityApi = {
   logout: (token) => request('/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }),
   forgotPassword: (email) => request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (payload) => request('/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
+  validateResetToken: (token) => request('/auth/validate-reset-token', { method: 'POST', body: JSON.stringify({ token }) }),
   verifyEmail: (token) => request('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
   resendVerification: (email) => request('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
   updateProfile: (token, payload) => request('/auth/profile', { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
@@ -286,6 +288,19 @@ export const adminApi = {
   overview: (token) => request('/admin/overview', {
     headers: { Authorization: `Bearer ${token}` },
   }),
+  growthAnalytics: (token, filters = {}) => {
+    const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value !== undefined && value !== null).map(([key, value]) => [key, String(value)]))
+    return request(`/admin/growth?${params}`, { headers: { Authorization: `Bearer ${token}` } })
+  },
+  growthUsers: (token, filters = {}) => {
+    const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value !== undefined && value !== null).map(([key, value]) => [key, String(value)]))
+    return request(`/admin/growth/users?${params}`, { headers: { Authorization: `Bearer ${token}` } })
+  },
+  updateGrowthUser: (token, id, payload) => request(`/admin/growth/users/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  }),
   reports: (token, { status = '', page = 1, limit = 50 } = {}) => {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) })
     if (status) params.set('status', status)
@@ -333,6 +348,9 @@ export const adminApi = {
   }),
   createCoupon: (token, payload) => request('/admin/coupons', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   createChallenge: (token, payload) => request('/admin/challenges', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
+  streakAnalytics: (token) => request('/admin/streak/analytics', { headers: { Authorization: `Bearer ${token}` } }),
+  streakRewards: (token) => request('/admin/streak/rewards', { headers: { Authorization: `Bearer ${token}` } }),
+  updateStreakReward: (token, milestone, payload) => request(`/admin/streak/rewards/${milestone}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
 }
 
 export const aiApi = {
@@ -394,6 +412,41 @@ export const engagementApi = {
   offers: (token, payload) => request('/engagement/offers', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   updateOffer: (token, id, payload) => request(`/engagement/offers/${encodeURIComponent(id)}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) }),
   cancelOffer: (token, id) => request(`/engagement/offers/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }),
+}
+
+export const campusDiscoveryApi = {
+  events: (params = {}) => {
+    const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null))
+    return request(`/campus-discovery/events${query.size ? `?${query}` : ''}`)
+  },
+  event: (id, token) => request(`/campus-discovery/events/${encodeURIComponent(id)}`, token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+  registerEvent: (token, id) => request(`/campus-discovery/events/${encodeURIComponent(id)}/register`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }),
+  cancelEvent: (token, id) => request(`/campus-discovery/events/${encodeURIComponent(id)}/register`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }),
+  opportunities: (params = {}) => {
+    const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null))
+    return request(`/campus-discovery/opportunities${query.size ? `?${query}` : ''}`)
+  },
+  opportunity: (id) => request(`/campus-discovery/opportunities/${encodeURIComponent(id)}`),
+}
+
+export const dailyQuizApi = {
+  today: (token) => request('/daily-quiz/today', token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+  history: (token, limit = 20) => request(`/daily-quiz/history?limit=${limit}`, { headers: { Authorization: `Bearer ${token}` } }),
+  submit: (token, id, payload) => request(`/daily-quiz/${encodeURIComponent(id)}/attempt`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  }),
+}
+
+export const streakApi = {
+  status: (token) => request('/streak/status', { headers: { Authorization: `Bearer ${token}` } }),
+  checkIn: (token) => request('/streak/check-in', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({}) }),
+  calendar: (token, year, month) => request(`/streak/calendar?year=${year}&month=${month}`, { headers: { Authorization: `Bearer ${token}` } }),
+  history: (token, limit = 30) => request(`/streak/history?limit=${limit}`, { headers: { Authorization: `Bearer ${token}` } }),
+  milestones: (token) => request('/streak/milestones', { headers: { Authorization: `Bearer ${token}` } }),
+  rewards: (token, limit = 30) => request(`/streak/rewards?limit=${limit}`, { headers: { Authorization: `Bearer ${token}` } }),
+  leaderboard: (token, period = 'all') => request(`/streak/leaderboard?period=${encodeURIComponent(period)}`, token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
 }
 
 export const recommendationApi = {

@@ -1,8 +1,7 @@
 import CampusHome from './CampusHome'
-import CampusWeeklyFeed from '../components/CampusWeeklyFeed'
 
 function CampusDashboard() {
-  return <><CampusHome /><CampusWeeklyFeed /></>
+  return <CampusHome />
 }
 
 export default CampusDashboard

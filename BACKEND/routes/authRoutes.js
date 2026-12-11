@@ -4,7 +4,7 @@ const rateLimit = require('express-rate-limit')
 const authController = require('../controllers/authController')
 const { getStudentDashboard } = require('../controllers/studentDashboardController')
 const {
-    register, login, googleLogin, forgotPassword, resetPassword,
+    register, login, googleLogin, forgotPassword, resetPassword, validateResetToken,
     verifyEmail, resendVerification, getCurrentUser, logout,
     updateProfile, changePassword, deactivateAccount,
     sendEmailOtp, verifyEmailOtp, forgotPasswordOtp, resetPasswordOtp,
@@ -39,6 +39,7 @@ router.post('/login', createLimiter(10), login)
 router.post('/google', createLimiter(10), googleLogin)
 router.post('/forgot-password', createLimiter(5, 60 * 60 * 1000), forgotPassword)
 router.post('/reset-password', createLimiter(10), resetPassword)
+router.post('/validate-reset-token', createLimiter(20), validateResetToken)
 router.post('/verify-email', createLimiter(10), verifyEmail)
 router.post('/resend-verification', createLimiter(5, 60 * 60 * 1000), resendVerification)
 

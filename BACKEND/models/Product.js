@@ -100,6 +100,7 @@ const productSchema = new mongoose.Schema({
 }, { timestamps: true })
 
 productSchema.index({ seller: 1, createdAt: -1 })
+productSchema.index({ createdAt: 1, seller: 1 })
 productSchema.index({ status: 1, moderationStatus: 1, createdAt: -1 })
 productSchema.index({ category: 1, subcategory: 1, status: 1, price: 1 })
 productSchema.index({ title: 'text', description: 'text', brand: 'text', category: 'text', subcategory: 'text' })

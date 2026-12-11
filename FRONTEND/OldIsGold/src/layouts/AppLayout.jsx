@@ -11,14 +11,16 @@ import JoinCampusMartPrompt from '../components/JoinCampusMartPrompt'
 import { authSecurityApi } from '../services/api'
 
 const campusLinks = [
-  ['/campus-feed', "What's Going On?"], ['/campus-feed/reels', 'Reels'], ['/campus-exchange', 'Campus Exchange'], ['/lost-found', 'Lost & Found'],
+  ['/daily', 'Campus Mart Daily'],
+  ['/events', 'Upcoming Events'], ['/opportunities', 'Student Opportunities'],
+  ['/campus-exchange', 'Campus Exchange'], ['/lost-found', 'Lost & Found'],
   ['/campus-voices', 'Campus Voices'], ['/campus-voices#polls', 'Polls'], ['/resources', 'Resources'],
   ['/challenges', 'Challenges'], ['/deals', 'Deals'], ['/home#weekly-campus', 'Weekly Campus'],
 ]
 const profileLinks = [
   ['/profile', 'Profile'], ['/wishlist', 'Wishlist'], ['/notifications', 'Notifications'],
   ['/settings', 'Account settings'], ['/profile#listings', 'My Listings'], ['/resources/my-resources', 'My Resources'],
-  ['/campus-feed/mine', 'My Feed Posts'], ['/campus-feed/saved', 'Saved Posts'], ['/campus-exchange/my-exchanges', 'My Exchanges'], ['/lost-found/my-reports', 'My Reports'],
+  ['/campus-exchange/my-exchanges', 'My Exchanges'], ['/lost-found/my-reports', 'My Reports'],
 ]
 
 function closeMenus() {
@@ -31,6 +33,7 @@ function AppLayout() {
   const [themeOverride, setThemeOverride] = useState(null)
   const theme = themeOverride || user?.themePreference || localStorage.getItem('campusmart_theme') || 'light'
   const [themeError, setThemeError] = useState('')
+  const [themeSaving, setThemeSaving] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -40,16 +43,20 @@ function AppLayout() {
   }, [theme])
 
   const toggleTheme = async () => {
+    if (themeSaving) return
     const nextTheme = theme === 'dark' ? 'light' : 'dark'
     setThemeOverride(nextTheme)
     setThemeError('')
     if (!user || !token) return
+    setThemeSaving(true)
     try {
       const result = await authSecurityApi.updateProfile(token, { themePreference: nextTheme })
       updateCurrentUser(result.user)
       setThemeOverride(null)
     } catch (error) {
       setThemeError(error.message || 'Theme preference could not be saved.')
+    } finally {
+      setThemeSaving(false)
     }
   }
 
@@ -87,6 +94,7 @@ function AppLayout() {
         <NavLink to="/home">Home</NavLink>
         <NavLink to="/marketplace">Marketplace</NavLink>
         <details className="nav-menu"><summary>Campus</summary><div className="nav-dropdown" onClick={closeMenus}>{campusLinks.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}</div></details>
+        <NavLink to="/daily">Daily</NavLink>
         <NavLink to="/campus-ai">AI</NavLink>
       </nav>
       <div className="header-search"><SearchBar value={search} onChange={setSearch} onKeyDown={handleSearchKeyDown} compact /></div>
@@ -94,6 +102,8 @@ function AppLayout() {
         className="theme-toggle"
         type="button"
         onClick={toggleTheme}
+        disabled={themeSaving}
+        aria-busy={themeSaving}
         aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
         title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
       >
@@ -108,14 +118,14 @@ function AppLayout() {
       <PageMetadata />
       <JoinCampusMartPrompt />
       <div className="site-status-row"><NetworkStatusBanner /><PwaInstallControl /></div>
-      <Outlet />
+      <Outlet context={{ theme, toggleTheme, themeError, themeSaving }} />
     </main>
     <nav className="mobile-nav" aria-label="Mobile navigation">
       <NavLink to="/home"><span aria-hidden="true">⌂</span><small>Home</small></NavLink>
       <NavLink to="/marketplace"><span aria-hidden="true">⌕</span><small>Market</small></NavLink>
+      <NavLink to="/daily"><span aria-hidden="true">🔥</span><small>Daily</small></NavLink>
       <details className="mobile-campus-menu"><summary><span aria-hidden="true">✳</span><small>Campus</small></summary><div className="mobile-menu-sheet" onClick={closeMenus}>{campusLinks.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}</div></details>
-      <NavLink to="/campus-feed"><span aria-hidden="true">☰</span><small>Feed</small></NavLink>
-      <details className="mobile-profile-menu"><summary><span aria-hidden="true">◉</span><small>Profile</small></summary><div className="mobile-menu-sheet mobile-menu-sheet-right" onClick={closeMenus}>{user ? <>{profileLinks.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to="/messages">Messages</Link>{user.role === 'admin' && <Link to="/admin">Admin</Link>}<button type="button" onClick={logout}>Log out</button></> : <><Link to="/login">Log in</Link><Link to="/register">Join CampusMart</Link></>}</div></details>
+      <details className="mobile-profile-menu"><summary><span className="mobile-profile-avatar" aria-hidden="true">{user?.profileImage ? <img src={user.profileImage} alt="" /> : (user?.name || 'U').slice(0, 1).toUpperCase()}</span><small>Profile</small></summary><div className="mobile-menu-sheet mobile-menu-sheet-right" onClick={closeMenus}>{user ? <>{profileLinks.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to="/messages">Messages</Link>{user.role === 'admin' && <Link to="/admin">Admin</Link>}<button type="button" onClick={logout}>Log out</button></> : <><Link to="/login">Log in</Link><Link to="/register">Join CampusMart</Link></>}</div></details>
     </nav>
     <footer className="site-footer">
       <div className="footer-brand">

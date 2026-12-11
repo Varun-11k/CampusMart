@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 
 const sections = [
+  { icon: '🔥', title: 'Campus Mart Daily', description: 'Check in, earn coins and follow today’s campus activity.', to: '/daily', theme: 'deals' },
   { icon: '🛍️', title: 'Marketplace', description: 'Buy and sell useful finds with students nearby.', to: '/marketplace', theme: 'market' },
   { icon: '🔄', title: 'Campus Exchange', description: 'Swap the things you need with your campus community.', to: '/campus-exchange', theme: 'exchange' },
   { icon: '🔎', title: 'Lost & Found', description: 'Help belongings find their way back home.', to: '/lost-found', theme: 'lost' },
